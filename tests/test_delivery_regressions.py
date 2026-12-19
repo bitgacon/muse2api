@@ -53,5 +53,5 @@ with tempfile.TemporaryDirectory() as tmp:
 assert ESSENTIAL_COOKIES==STORE_COOKIES==('hatch_sess',)
 with zipfile.ZipFile(ROOT/'muse2api-extension.zip') as z:
     assert "const ESSENTIAL = ['hatch_sess']" in z.read('muse2api-extension/popup.js').decode()
-    assert json.loads(z.read('muse2api-extension/manifest.json'))['version']=='1.0.2'
+    assert json.loads(z.read('muse2api-extension/manifest.json'))['version']=='1.0.3'
 print('PASS: disconnected-page cleanup/send guard; chat late video 15/30/60s; unconfirmed delivery; optional cookies; packaged extension')

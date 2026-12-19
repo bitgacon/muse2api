@@ -47,7 +47,7 @@ def install(g):
         return data
     def remember(tid,req):
         data=req.model_dump(by_alias=True)
-        refs={k:data.pop(k) for k in ('reference_files','reference_images','reference_image','image','image_url','images') if data.get(k)}
+        refs={k:data.pop(k) for k in ('reference_files','reference_images','reference_image','image','image_url','images','videos','audios') if data.get(k)}
         with lock:
             if refs:
                 digest=hashlib.sha256(json.dumps(refs,sort_keys=True).encode()).hexdigest()

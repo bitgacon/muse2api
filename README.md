@@ -1,23 +1,21 @@
-# Muse2API Studio 1.6.9
+# Muse2API Studio 1.6.18
 
-Bản sửa **1.6.9** cập nhật engine từ các sửa liên quan của upstream đến commit
-[`1cd0168`](https://github.com/czg86389-hub/muse2api/commit/1cd01682533dbf2c015fa879a8dc09534b50b4a3).
-Xem [nội dung sửa và cách cập nhật](HUONG_DAN_1.6.9.md).
+Cập nhật chọn lọc từ **upstream 1.6.17 (17/12/2026)**, giữ GUI/chat/batch tiếng Việt của Studio. Xem [thay đổi và phạm vi](CHANGELOG_1.6.18.md).
 
-**Bản EXE portable 1.6.9 đã phát hành:** [Tải ZIP Windows x64](https://github.com/bitgacon/muse2api/releases/download/v1.6.9/Muse2API_VI_Portable_1.6.9.zip) · [Release và SHA256](https://github.com/bitgacon/muse2api/releases/tag/v1.6.9).
-Giải nén toàn bộ vào thư mục mới và mở `Muse2API_Studio.exe`; không cần cài Python. Bản EXE đã qua kiểm tra GUI/API trên Windows trong [GitHub Actions](https://github.com/bitgacon/muse2api/actions/runs/41607647995).
-Cập nhật: tắt phiên cũ, sao lưu rồi chép `.env` và thư mục `data` sang bản mới. Giữ `_internal` bên cạnh EXE. Không chạy đồng thời hai bản cùng cổng.
+- [ZIP cập nhật portable 1.6.18](https://github.com/bitgacon/muse2api/releases/download/v1.6.18/Muse2API_Update_to_1.6.18.zip): giải nén ở thư mục tạm, đóng bản cũ và chạy CAP_NHAT.bat. Sao lưu file chương trình, giữ .env/data.
+- [Portable đầy đủ 1.6.18](https://github.com/bitgacon/muse2api/releases/download/v1.6.18/Muse2API_VI_Portable_1.6.18.zip): giải nén toàn bộ rồi mở Muse2API_Studio.exe; không cần Python.
+- [Release, QA và SHA256](https://github.com/bitgacon/muse2api/releases/tag/v1.6.18).
 
-Nếu muốn chạy source, tải ZIP nhánh main, chạy `01_CAI_DAT.bat` rồi `05_MO_GUI.bat` hoặc `02_CHAY_MUSE2API.bat` (cần Python 3.11/3.12 và Chrome/Edge).
+Nguồn: tải ZIP nhánh main, chạy 01_CAI_DAT.bat rồi 05_MO_GUI.bat hoặc 02_CHAY_MUSE2API.bat.
 
 
 Ứng dụng tiếng Việt cho Windows: tạo ảnh/video, chat Muse và điều khiển qua Telegram.
 
 ## Tải bản Windows không cần Python
 
-Bản hiện tại: [Release v1.6.9](https://github.com/bitgacon/muse2api/releases/tag/v1.6.9).
-- **Muse2API_VI_Portable_1.6.9.zip**: bản đầy đủ, giải nén toàn bộ rồi mở `Muse2API_Studio.exe` hoặc `05_MO_GUI.bat`.
-- Bản cũ 1.6.8 vẫn có trong Releases để hoàn tác. Khi nâng cấp hãy dùng ZIP đầy đủ 1.6.9 ở thư mục mới và chuyển `.env`/`data`.
+Bản hiện tại: [Release v1.6.18](https://github.com/bitgacon/muse2api/releases/tag/v1.6.18).
+- **Muse2API_VI_Portable_1.6.18.zip**: bản đầy đủ, giải nén toàn bộ rồi mở `Muse2API_Studio.exe` hoặc `05_MO_GUI.bat`.
+- Bản cũ 1.6.8 vẫn có trong Releases để hoàn tác. Khi nâng cấp hãy dùng ZIP đầy đủ 1.6.18 ở thư mục mới và chuyển `.env`/`data`.
 
 Giữ thư mục `_internal` bên cạnh EXE. Máy cần Windows 10/11 x64, Chrome hoặc Edge và kết nối Internet. Không cần cài Python cho bản portable.
 

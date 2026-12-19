@@ -44,7 +44,7 @@ def install(g):
             if state and not state.get('thread_url'): raise g['MuseGenerationError']('Chưa lưu được hội thoại chuỗi. Bắt đầu chuỗi mới; không tự tạo cảnh tiếp ở hội thoại khác.')
             held = g['GEN_LOCK'].acquire(timeout=timeout)
             if not held: raise g['MuseGenerationError']('Hết thời gian chờ Muse rảnh')
-            acc = pool.acquire(account_id=state.get('account_id') or account_id, timeout=max(1,int(deadline-time.monotonic())))
+            acc = pool.acquire(account_id=state.get('account_id') or account_id, timeout=max(1,int(deadline-time.monotonic())), kind=kind)
             if on_account: on_account(acc['id'])
             if acquired_callback: acquired_callback()
             engine.start()
@@ -54,10 +54,16 @@ def install(g):
                         on_progress=progress, reference_image=None if refs_sent else refs, thread_url=state.get('thread_url'), on_sent=sent)
             from account_media import index_result
             index_result(g['CFG'].media_dir,result,acc['id'])
+            if kind == 'video': g['store'].record_video_success(acc['id'])
             completed = True
             result.update(sequence_id=sid, scene_index=index)
             g.get('_queue_local_download',lambda *a:None)(result,kind)
             return result,acc['id']
+        except Exception as exc:
+            from engine import MuseQuotaExhaustedError
+            if acc and kind == 'video' and isinstance(exc, MuseQuotaExhaustedError):
+                g['store'].mark_video_cooldown(acc['id'], str(exc))
+            raise
         finally:
             if held:
                 if acc:

@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/windows-release.yml'
-      - 'scripts/build_windows.py'
+      - 'scripts/**'
       - 'version.json'
 permissions:
   contents: write
@@ -35,11 +35,21 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path work -Force | Out-Null
-          $tests = @('test_delivery_regressions.py','test_video_late_attachment.py','test_studio_chat.py','test_async_images.py','test_generation_tools.py','test_generation_modes.py','test_account_workflows.py')
+          $tests = @('test_delivery_regressions.py','test_video_late_attachment.py','test_studio_chat.py','test_async_images.py','test_generation_tools.py','test_generation_modes.py','test_account_workflows.py','test_studio_latest.py','test_reference_media_hardening.py','test_session_cookie_rotation.py','test_wake_confirmation.py','test_process_reaping.py','test_quota_localization.py','test_update_package.py')
           foreach ($test in $tests) {
             python "tests/$test"
             if ($LASTEXITCODE -ne 0) { throw "Failed $test" }
           }
+      - name: Offline browser selectors, reference uploads and original images
+        shell: pwsh
+        run: |
+          $env:MUSE2API_CHROMIUM = python -c "from windows_standalone import detect_browser; print(detect_browser({}))"
+          foreach ($test in @('test_composer_send_browser.py','test_reference_upload_browser.py','test_full_image_viewer.py')) {
+            python "tests/$test"
+            if ($LASTEXITCODE -ne 0) { throw "Failed $test" }
+          }
+      - name: Verify update installer preserves configuration and data
+        run: ./scripts/test_portable_update.ps1
       - name: Build and smoke-test actual Windows EXE
         run: python scripts/build_windows.py
       - name: Retain build outputs
@@ -58,11 +68,11 @@ jobs:
           @"
           Windows x64 portable build from commit $env:GITHUB_SHA.
 
-          Download Muse2API_VI_Portable_$version.zip, extract all files, then open Muse2API_Studio.exe. No Python installation required. Chrome/Edge and Internet are required.
+          Download Muse2API_VI_Portable_$version.zip, extract all files, then open Muse2API_Studio.exe. No Python installation required. For an existing portable install, download Muse2API_Update_to_$version.zip and run CAP_NHAT.bat from a separate extracted folder; it backs up program files and preserves .env/data. Chrome/Edge and Internet are required.
 
-          Upgrade: stop the old GUI/service, keep a backup, then copy your .env and data into the newly extracted folder. Keep _internal beside the EXE. Reload the included cookie extension 1.0.2 if needed.
+          Upgrade: stop the old GUI/service, keep a backup, then copy your .env and data into the newly extracted folder. Keep _internal beside the EXE. Reload the included cookie extension 1.0.3 if needed.
 
-          Fixes: workspace readiness, unconfirmed delivery errors, delayed video attachments in chat/generation and optional workspace cookies. Verified offline regressions and actual frozen Windows GUI/API startup/shutdown. Live Muse generation was not tested with a user account.
+          Updates from upstream 1.6.17: Muse Video 2 / Image 2, 4-30s and six ratios, updated composer/upload/viewer handling, rotated login sessions and video quota cooldowns. Studio stateful chat, scenes and Vietnamese interfaces are preserved. Proxy administration, Anthropic /v1/messages and upstream web UI replacement are not included. Verified offline regressions and actual frozen Windows GUI/API startup/shutdown. Live Muse generation was not tested with a user account.
           "@ | Set-Content release-notes.md -Encoding utf8
           gh release create $tag release/* --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "Muse2API Studio $version — Windows Portable" --notes-file release-notes.md
           if ($LASTEXITCODE -ne 0) { throw 'Release publishing failed; build artifacts are retained above.' }

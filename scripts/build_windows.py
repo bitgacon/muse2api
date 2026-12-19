@@ -1,10 +1,12 @@
 """Build and verify a clean Windows portable ZIP; never package user state."""
 import hashlib,json,os,shutil,subprocess,sys,zipfile
+from package_update import package_update
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 os.chdir(ROOT)
 version=json.loads((ROOT/'version.json').read_text(encoding='utf-8'))['version']
 release=ROOT/'release';release.mkdir(exist_ok=True)
+(release/'SHA256SUMS.txt').unlink(missing_ok=True)
 subprocess.run([sys.executable,'-m','PyInstaller','--noconfirm','--clean','Muse2API_Studio.spec'],check=True)
 portable=ROOT/'dist'/'Muse2API_Studio'
 for pattern in ('*.html','*.js','*.txt','*.md','version.json','muse2api-extension.zip'):
@@ -47,7 +49,7 @@ shutil.rmtree(portable/'data',ignore_errors=True)
  'Giai nen TOAN BO ZIP vao thu muc moi. Mo Muse2API_Studio.exe hoac 05_MO_GUI.bat.\n'
  'Khong can cai Python. Can Chrome/Edge va Internet. Giu thu muc _internal ben canh EXE.\n'
  'Nang cap: tat GUI/dich vu cu; sao luu roi chep .env va data tu ban cu sang thu muc moi.\n'
- 'Khong chay hai ban cung cong. Reload extension cookie 1.0.2 va nhap lai phien Muse neu can.\n'
+ 'Khong chay hai ban cung cong. Reload extension cookie 1.0.3 va nhap lai phien Muse neu can.\n'
  'Da kiem tra khoi dong GUI/API tren Windows; chua kiem tra tao noi dung bang tai khoan Muse that.\n',encoding='utf-8')
 archive=release/f'Muse2API_VI_Portable_{version}.zip'
 with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
@@ -58,7 +60,8 @@ with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
             assert not (rel.parts[0]=='data' and rel.as_posix()!='data/.gitkeep'),rel
             z.write(f,Path(f'Muse2API_VI_Portable_{version}')/rel)
 with zipfile.ZipFile(archive) as z:assert z.testzip() is None
-for f in (archive,release/f'QA_PORTABLE_{version}.json'):
+update_archive=package_update(portable,release,version)
+for f in (archive,update_archive,release/f'QA_PORTABLE_{version}.json'):
     digest=hashlib.sha256(f.read_bytes()).hexdigest()
     with (release/'SHA256SUMS.txt').open('a',encoding='ascii') as out:out.write(digest+'  '+f.name+'\n')
 print('Built and verified',archive)

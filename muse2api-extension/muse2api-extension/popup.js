@@ -47,7 +47,10 @@ async function saveCfg() {
 }
 
 async function grabCookies() {
-  const all = await chrome.cookies.getAll({domain: 'muse.ai'});
+  const [tab] = await chrome.tabs.query({active:true,currentWindow:true});
+  const stores = await chrome.cookies.getAllCookieStores();
+  const store = stores.find(item => (item.tabIds || []).includes(tab?.id));
+  const all = await chrome.cookies.getAll({domain:'muse.ai', ...(store ? {storeId:store.id} : {})});
   const cookies = {}, expires = {};
   for (const cookie of all) {
     const domain = (cookie.domain || '').replace(/^\./, '');

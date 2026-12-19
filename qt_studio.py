@@ -312,7 +312,7 @@ class StudioWindow(QMainWindow, core.DesktopStudio):
         self.history_path = core.ROOT / 'data' / 'desktop_chat.json'
         try: self.messages = json.loads(self.history_path.read_text('utf-8')) if self.history_path.exists() else []
         except (ValueError, OSError): self.messages = []
-        self.setWindowTitle('Muse2API 1.6.9 · Studio desktop'); self.resize(1280, 900); self.setMinimumSize(1020, 760)
+        self.setWindowTitle('Muse2API 1.6.18 · Studio desktop'); self.resize(1280, 900); self.setMinimumSize(1020, 760)
         screen=QApplication.primaryScreen()
         if screen and QApplication.platformName()!='offscreen':
             area=screen.availableGeometry()
@@ -439,8 +439,8 @@ class StudioWindow(QMainWindow, core.DesktopStudio):
     def media_controls(self, layout):
         row = QHBoxLayout(); layout.addLayout(row)
         kind = QComboBox(); kind.addItem('Tạo ảnh', 'image'); kind.addItem('Tạo video', 'video'); kind.setCurrentIndex(1)
-        size = QComboBox(); size.addItems(['1280x720','720x1280','1024x1024','1080x1920'])
-        duration = QSpinBox(); duration.setRange(1,10); duration.setValue(10)
+        size = QComboBox(); size.addItems(['1280x720','720x1280','1024x1024','1080x1920','1440x1080','1080x1440','2560x1080'])
+        duration = QSpinBox(); duration.setRange(4,30); duration.setValue(10)
         row.addWidget(QLabel('Loại')); row.addWidget(kind); row.addWidget(QLabel('Kích thước')); row.addWidget(size)
         row.addWidget(QLabel('Giây video')); row.addWidget(duration); row.addStretch()
         kind.currentIndexChanged.connect(lambda _: duration.setEnabled(kind.currentData()=='video'))

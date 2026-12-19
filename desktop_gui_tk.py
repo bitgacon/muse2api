@@ -332,8 +332,8 @@ class DesktopStudio:
         row = ttk.Frame(parent); row.pack(fill='x', pady=(0, 8))
         kind = tk.StringVar(value='video'); size = tk.StringVar(value='1280x720'); duration = tk.IntVar(value=10)
         ttk.Label(row, text='Loại').pack(side='left'); ttk.Combobox(row, textvariable=kind, values=['image', 'video'], state='readonly', width=8).pack(side='left', padx=5)
-        ttk.Label(row, text='Kích thước').pack(side='left'); ttk.Combobox(row, textvariable=size, values=['1024x1024', '1280x720', '720x1280', '1080x1920'], state='readonly', width=13).pack(side='left', padx=5)
-        ttk.Label(row, text='Video (giây)').pack(side='left'); ttk.Spinbox(row, from_=1, to=10, textvariable=duration, width=5).pack(side='left', padx=5)
+        ttk.Label(row, text='Kích thước').pack(side='left'); ttk.Combobox(row, textvariable=size, values=['1024x1024', '1280x720', '720x1280', '1080x1920', '1440x1080', '1080x1440', '2560x1080'], state='readonly', width=13).pack(side='left', padx=5)
+        ttk.Label(row, text='Video (giây)').pack(side='left'); ttk.Spinbox(row, from_=4, to=30, textvariable=duration, width=5).pack(side='left', padx=5)
         return kind, size, duration
 
     def build_media(self):
@@ -392,8 +392,8 @@ class DesktopStudio:
             payload = {'prompt': prompt, 'size': self.size.get(), **self.references.payload(), **self.generation_options('media')}
             if kind == 'video':
                 duration = self.duration.get()
-                if not 1 <= duration <= 10:
-                    raise ValueError('Video từ 1–10 giây')
+                if not 4 <= duration <= 30:
+                    raise ValueError('Video từ 4–30 giây')
                 payload['duration'] = duration
         except (ValueError, tk.TclError) as exc:
             self.error(str(exc)); return

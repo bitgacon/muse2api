@@ -1,11 +1,14 @@
 {
-  "version": "1.6.9",
-  "updated_at": "2026-11-03",
+  "version": "1.6.18",
+  "updated_at": "2026-12-19",
   "repo": "https://github.com/bitgacon/muse2api",
   "highlights": [
-    "Chỉ gửi khi workspace kết nối và ô nhập sẵn sàng; báo lỗi giao tin không được xác nhận",
-    "Chờ video xuất hiện muộn cả trong tạo video và chat; giữ hội thoại/tài khoản Studio",
-    "Cookie phụ không chặn nhập tài khoản; extension tiếng Việt 1.0.2"
+    "Muse Video 2 / Image 2; video 4–30 giây, 6 tỷ lệ khung hình",
+    "Engine gửi prompt, chờ video/ảnh gốc và tải tệp theo bản chính 1.6.17",
+    "Lưu cookie xoay phiên, One-Tap có sẵn, bộ đếm video 24h/cooldown",
+    "Giữ GUI/chat theo hội thoại, hàng đợi, chuỗi cảnh, tài liệu và tiếng Việt",
+    "ZIP update portable đầy đủ runtime, sao lưu và giữ .env/data"
   ],
-  "upstream_commit": "1cd01682533dbf2c015fa879a8dc09534b50b4a3"
+  "upstream_commit": "3db24a118e619b203bf1b18a8fbe27ef19170325",
+  "upstream_version": "1.6.17"
 }

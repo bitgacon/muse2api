@@ -136,7 +136,7 @@ def install(g):
         if d.get('kind') not in ('image','video'): raise HTTPException(400,'Loại không hợp lệ')
         try: concurrency=int(d.get('concurrency',1)); duration=int(d.get('duration',10))
         except (ValueError,TypeError): raise HTTPException(400,'Thông số không hợp lệ')
-        if not 1<=concurrency<=2 or not 1<=duration<=10: raise HTTPException(400,'Song song 1–2; thời lượng 1–10 giây')
+        if not 1<=concurrency<=2 or not 4<=duration<=30: raise HTTPException(400,'Song song 1–2; thời lượng 4–30 giây')
         mode=d.get('generation_mode','independent');lang=d.get('prompt_language','auto');notes=d.get('continuity_notes','')
         if mode not in ('independent','coherent') or lang not in ('auto','vi','en') or not isinstance(notes,str) or len(notes)>10000: raise HTTPException(400,'Chế độ/ngôn ngữ/quy ước chuỗi không hợp lệ')
         if mode=='coherent' and concurrency!=1: raise HTTPException(400,'Chuỗi đồng bộ phải chạy lần lượt, song song = 1')
@@ -152,7 +152,7 @@ def install(g):
             if not acc or not acc.get('enabled',True) or not acc.get('cookies'):raise HTTPException(400,'Tài khoản không khả dụng')
             if concurrency!=1:raise HTTPException(400,'Mỗi tài khoản chạy lần lượt; đặt song song = 1 cho lô')
         size=d.get('size','1024x1024')
-        if size not in ('1024x1024','720x1280','1280x720','1080x1920'): raise HTTPException(400,'Kích thước không hợp lệ')
+        if size not in ('1024x1024','720x1280','1280x720','1080x1920','1440x1080','1080x1440','2560x1080','21:9','4:3','3:4','1:1','9:16','16:9'): raise HTTPException(400,'Kích thước không hợp lệ')
         with lock:
             if any(b.get('account_id')==account and any(r['status'] in ('queued','submitting','running') for r in b['items']) for b in batches.values()): raise HTTPException(409,'Tài khoản này đang có lô chưa xong. Chọn tài khoản khác hoặc hoàn tất/dừng lô cũ.')
             bid='batch_'+uuid.uuid4().hex

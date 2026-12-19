@@ -45,7 +45,7 @@ from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse,
 from pydantic import BaseModel, Field
 
 from config import CFG
-from engine import ESSENTIAL_COOKIES, MuseAuthError, MuseEngine, MuseGenerationError
+from engine import ESSENTIAL_COOKIES, MuseAuthError, MuseEngine, MuseGenerationError, MuseSessionUnavailable, MuseQuotaExhaustedError
 from store import Store, account_expiry, min_expiry
 
 import sys
@@ -127,7 +127,7 @@ class AccountPoolManager:
 
     def acquire(self, account_id: str | None = None, preferred_id: str | None = None,
                 rotate: bool = True, force_rotate: bool = False,
-                timeout: float = 60.0) -> dict:
+                timeout: float = 60.0, kind: str | None = None) -> dict:
         deadline = time.monotonic() + timeout
         with self.cond:
             while True:
@@ -139,6 +139,8 @@ class AccountPoolManager:
                     acc = self.store.get_account(account_id)
                     if not acc or not acc.get("enabled", True) or not acc.get("cookies"):
                         raise MuseAuthError(f"指定账号 {account_id} 不存在或已禁用")
+                    if kind == 'video' and self.store.is_video_cooling(acc):
+                        raise MuseGenerationError('Tài khoản đang nghỉ do giới hạn video. Chờ hết thời gian nghỉ hoặc chọn tài khoản khác.')
                     if account_id not in self.busy_accounts:
                         self.busy_accounts.add(account_id)
                         return acc
@@ -148,7 +150,7 @@ class AccountPoolManager:
                         preferred_id=pref,
                         rotate=rotate,
                         force_rotate=force_rotate,
-                        exclude_ids=self.busy_accounts
+                        exclude_ids=self.busy_accounts, kind=kind
                     )
                     if acc:
                         self.busy_accounts.add(acc["id"])
@@ -158,6 +160,8 @@ class AccountPoolManager:
                 if not live:
                     raise MuseAuthError("没有可用账号，请先在管理页面导入 cookie")
 
+                if kind == 'video' and live and all(self.store.is_video_cooling(a) for a in live):
+                    raise MuseGenerationError('Tất cả tài khoản video đang nghỉ quota; chat và ảnh vẫn có thể dùng.')
                 self.cond.wait(timeout=min(remaining, 0.5))
 
     def release(self, account_id: str | None):
@@ -172,6 +176,11 @@ GEN_LOCK = ConcurrencyLock(limit=CFG.max_concurrency)
 GEN_LOCK.capacity = lambda: sum(bool(a.get('cookies')) and a.get('enabled',True) for a in store.accounts)
 ACCOUNT_POOL = AccountPoolManager(store)
 IMAGE_TASK_LOCK = threading.Lock()
+def _persist_engine_cookies(account_id, cookies, expires):
+    store.update_account(account_id, cookies=cookies, cookies_exp=expires,
+                         expires_at=account_expiry(expires, int(time.time())), synced_at=int(time.time()))
+engine.cookie_sink = _persist_engine_cookies
+
 BASE_DIR = CFG.base_dir if getattr(__import__('sys'), 'frozen', False) else os.path.dirname(os.path.abspath(__file__))
 
 
@@ -212,6 +221,8 @@ async def _validation_exc(request: Request, exc: RequestValidationError):
     return JSONResponse(status_code=422, content={"detail": exc.errors()})
 
 MODELS = [
+    {"id":"muse-image-2.0","object":"model","owned_by":"muse","description":"Muse Image 2 (website routing)"},
+    {"id":"muse-video-2.0","object":"model","owned_by":"muse","description":"Muse Video 2: 4–30 giây (website routing)"},
     {"id": "muse-spark", "object": "model", "owned_by": "muse",
      "description": "Muse Spark —— 文本 / 代码对话（网页免费额度，支持流式）"},
     {"id": "muse-image", "object": "model", "owned_by": "muse",
@@ -227,6 +238,8 @@ MODELS = [
 # 能稳定调用的就是三条真实能力 —— Muse Spark（语言/代码）、
 # Muse Image（生图）、Muse Video（生视频）。别名只是让下游不用改配置。
 MODEL_ALIASES = {
+    "muse-image-2.0": "muse-image", "muse-image-2": "muse-image",
+    "muse-video-2.0": "muse-video", "muse-video-2": "muse-video",
     # ---- 文本 / 代码 → muse-spark ----
     "muse-text": "muse-spark", "muse-chat": "muse-spark", "muse-llm": "muse-spark",
     "koda": "muse-spark",
@@ -297,6 +310,11 @@ def _renew_and_persist(acc_id: str, wake_vm: bool = True, force: bool = False) -
                                  ok=True if res.get("ok") else acc.get("ok"),
                                  synced_at=int(now))
             store.touch_keepalive(acc_id, True, f"会话正常 (VM: {res.get('vm_state') or 'RUNNING'})")
+    except MuseSessionUnavailable as exc:
+        engine._last_http_renew[acc_id] = now
+        if exc.cookies and exc.rotated:
+            _persist_engine_cookies(acc_id, exc.cookies, exc.cookies_exp)
+        log.warning('Workspace chưa được gán; giữ cookie mới nếu đã xoay phiên')
     except MuseAuthError as exc:
         store.mark(acc_id, False, str(exc))
         raise
@@ -438,7 +456,10 @@ class VideoRequest(BaseModel):
     continuity_notes: str = Field(default="", max_length=10000)
     prompt_language: str = Field(default="auto", pattern=r"^(auto|vi|en)$")
     model: str = "muse-video"
-    duration: int | None = Field(default=10, ge=1, le=10)
+    video_mode: str | None = Field(default=None, pattern=r"^(edit|extend)$")
+    videos: list[str] = Field(default_factory=list, max_length=3)
+    audios: list[str] = Field(default_factory=list, max_length=3)
+    duration: int | None = Field(default=10, ge=4, le=30)
     size: str | None = None
     aspect_ratio: str | None = None
     resolution: str | None = None
@@ -855,7 +876,7 @@ def _run_generation_locked(prompt: str, kind: str, timeout: int,
     remaining_wait = int(deadline - time.monotonic()) if deadline is not None else timeout
     acc = ACCOUNT_POOL.acquire(account_id=account_id,
                                preferred_id=getattr(engine, "current_acc_id", None),
-                               timeout=max(1, remaining_wait))
+                               timeout=max(1, remaining_wait), kind=kind)
     cur_acc = acc
     last_exc = None
     try:
@@ -873,7 +894,7 @@ def _run_generation_locked(prompt: str, kind: str, timeout: int,
                 rem = int(deadline - time.monotonic()) if deadline is not None else timeout
                 if rem <= 0:
                     break
-                alt = ACCOUNT_POOL.acquire(rotate=True, force_rotate=True, timeout=rem)
+                alt = ACCOUNT_POOL.acquire(rotate=True, force_rotate=True, timeout=rem, kind=kind)
                 if not alt or (old_id and alt["id"] == old_id):
                     if alt:
                         cur_acc = alt
@@ -893,6 +914,7 @@ def _run_generation_locked(prompt: str, kind: str, timeout: int,
                                       timeout=remaining, expires=cur_acc.get("cookies_exp"),
                                       account_id=cur_acc["id"], on_progress=on_progress,
                                       reference_image=reference_image)
+                if kind == 'video': store.record_video_success(cur_acc['id'])
                 store.mark(cur_acc["id"], True, "")
                 _sync_cookies(cur_acc["id"])
                 from account_media import index_result
@@ -904,6 +926,10 @@ def _run_generation_locked(prompt: str, kind: str, timeout: int,
                     # A local export failure must not retry paid generation.
                     log.warning("Local download queue failed: %s", exc)
                 return res, cur_acc["id"]
+            except MuseQuotaExhaustedError as exc:
+                last_exc = exc
+                if kind == 'video': store.mark_video_cooldown(cur_acc['id'], str(exc))
+                engine.close_current_page()
             except MuseAuthError as exc:
                 last_exc = exc
                 store.mark(cur_acc["id"], False, str(exc))
@@ -1168,6 +1194,10 @@ async def create_video(req: VideoRequest, _=Depends(auth)):
         ref_img = req.image.get("url") if isinstance(req.image, dict) else req.image
 
     ref_img = prepare_references(req, ref_img)
+    if req.videos or req.audios:
+        refs = ref_img if isinstance(ref_img, list) else [ref_img] if ref_img else []
+        ref_img = ([*req.videos, *refs, *req.audios] if req.video_mode == 'edit'
+                   else [*refs, *req.videos, *req.audios])
     prompt = build_video_prompt(req)
     timeout = req.timeout or CFG.video_timeout
     task = store.create_task("video", req.prompt)
@@ -1987,7 +2017,7 @@ def _probe_account_sync(aid: str, check_quota: bool = False) -> dict:
         if check_quota and GEN_LOCK.acquire(blocking=False):
             try:
                 engine.start()
-                quota = engine.quota(res["cookies"], res["cookies_exp"])
+                quota = engine.quota(res["cookies"], res["cookies_exp"], account_id=aid)
                 quota["checked_at"] = int(time.time())
                 store.update_account(aid, quota=quota)
             except Exception as qe:  # noqa: BLE001
@@ -2005,6 +2035,10 @@ def _probe_account_sync(aid: str, check_quota: bool = False) -> dict:
             "expires_at": updated.get("expires_at"),
             "quota": quota,
         }
+    except MuseSessionUnavailable as exc:
+        if exc.cookies and exc.rotated:
+            _persist_engine_cookies(aid, exc.cookies, exc.cookies_exp)
+        return {"ok": False, "id": aid, "cookies_rotated": bool(exc.rotated), "error": str(exc)}
     except MuseAuthError as exc:
         store.touch_keepalive(aid, False, f"保活认证失败: {str(exc)[:200]}")
         return {"ok": False, "id": aid, "label": acc.get("label", aid), "error": str(exc)}

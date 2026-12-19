@@ -274,14 +274,14 @@ class TelegramRuntime:
                 self.say(chat, 'Đã bắt đầu chat mới.')
                 return
             if command == '/ratio':
-                if arg not in ('16:9', '9:16', '1:1'):
+                if arg not in ('16:9', '9:16', '1:1', '4:3', '3:4', '21:9'):
                     raise ValueError('Dùng /ratio 16:9, /ratio 9:16 hoặc /ratio 1:1')
                 draft['size'] = arg
                 self.say(chat, 'Tỷ lệ: ' + arg)
                 return
             if command == '/duration':
-                if not arg.isdigit() or not 1 <= int(arg) <= 10:
-                    raise ValueError('Dùng /duration 10 (cho phép 1–10 giây)')
+                if not arg.isdigit() or not 4 <= int(arg) <= 30:
+                    raise ValueError('Dùng /duration 10 (cho phép 4–30 giây)')
                 draft['duration'] = int(arg)
                 self.say(chat, 'Thời lượng: ' + arg + ' giây')
                 return
