@@ -22,7 +22,7 @@ spec = importlib.util.spec_from_file_location('composer_send_candidate', root / 
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
-with tempfile.TemporaryDirectory(prefix='muse-send-test-', dir=root/'work') as home:
+with tempfile.TemporaryDirectory(prefix='muse-send-test-', dir=root/'work', ignore_cleanup_errors=True) as home:
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0))
         port = sock.getsockname()[1]

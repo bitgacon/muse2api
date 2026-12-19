@@ -40,6 +40,7 @@ jobs:
             python "tests/$test"
             if ($LASTEXITCODE -ne 0) { throw "Failed $test" }
           }
+      # Windows may release Chromium child log handles after the fixture returns.
       - name: Offline browser selectors, reference uploads and original images
         shell: pwsh
         run: |

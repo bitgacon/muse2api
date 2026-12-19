@@ -23,7 +23,7 @@ root = args.root.resolve()
 sys.path.insert(0, str(root))
 from cdp import CDP
 
-with tempfile.TemporaryDirectory(prefix="muse-upload-check-", dir=root/'work') as home:
+with tempfile.TemporaryDirectory(prefix="muse-upload-check-", dir=root/'work', ignore_cleanup_errors=True) as home:
     os.environ.update(MUSE2API_HOME=home, MUSE2API_PROFILE_ROOT=home)
     spec = importlib.util.spec_from_file_location("reference_engine_fixture", root / "engine.py")
     module = importlib.util.module_from_spec(spec)
